@@ -1,0 +1,40 @@
+# .github/workflows/frontend-ci.yml
+name: Frontend CI
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  pull_request:
+    branches:
+      - main
+      - master
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v3
+
+    - name: Set up Node.js
+      uses: actions/setup-node@v3
+      with:
+        node-version: '18'
+
+    - name: Install frontend dependencies
+      run: npm install
+      working-directory: ./frontend
+
+    - name: Run frontend tests
+      run: npm test -- --run
+      working-directory: ./frontend
+
+    - name: Build frontend application
+      run: npm run build
+      working-directory: ./frontend
+
+    - name: Build Docker image
+      run: docker build -t marketplace-frontend:latest ./frontend 

@@ -1,0 +1,65 @@
+# .github/workflows/backend-ci.yml
+name: Backend CI
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  pull_request:
+    branches:
+      - main
+      - master
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root_password # Usar una contraseña para pruebas
+          MYSQL_DATABASE: test_db
+        ports:
+          - 3306:3306
+        options: >- # Healthcheck para asegurar que la DB esté lista
+          --health-cmd="mysqladmin ping -h localhost" 
+          --health-interval=10s 
+          --health-timeout=5s 
+          --health-retries=10
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v3
+
+    - name: Set up Python
+      uses: actions/setup-python@v4
+      with:
+        python-version: '3.9'
+
+    - name: Install backend dependencies
+      run: |
+        pip install --upgrade pip
+        pip install -r backend/requirements.txt
+
+    - name: Wait for MySQL to be ready
+      run: | # Puedes usar un script más robusto si es necesario
+        for i in $(seq 1 10); do
+          mysql -h 127.0.0.1 -uroot -proot_password -e "select 1" &> /dev/null
+          if [ $? -eq 0 ]; then
+            echo "MySQL is ready!"
+            break
+          fi
+          echo "Waiting for MySQL... ($i/10)"
+          sleep 5
+        done
+
+    - name: Run backend tests
+      run: | # Asegúrate de que las pruebas puedan conectarse a la DB de prueba
+        # Establecer variables de entorno para la DB de prueba si es necesario para pytest
+        # Ejemplo: export DB_HOST=127.0.0.1, DB_USER=root, DB_PASS=root_password, DB_NAME=test_db
+        pytest backend/tests/
+
+    - name: Build Docker image
+      run: docker build -t marketplace-backend:latest ./backend 
